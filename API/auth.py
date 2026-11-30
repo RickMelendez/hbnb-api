@@ -3,7 +3,7 @@ from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
 from API.permissions import current_user_id, login_required
-from API.users import user_output
+from API.users import user_private_output
 from Persistence import data_manager
 
 auth_ns = Namespace("auth", description="Log in, then use the token on writes")
@@ -38,7 +38,7 @@ class Login(Resource):
 @auth_ns.route("/me")
 class CurrentUser(Resource):
     @login_required(auth_ns)
-    @auth_ns.marshal_with(user_output)
+    @auth_ns.marshal_with(user_private_output)
     def get(self):
         """Get the logged-in user's own profile"""
         return v.get_or_404(auth_ns, "user", current_user_id())

@@ -3,6 +3,7 @@ import os
 from datetime import timedelta
 
 from flask import Flask
+from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_jwt_extended.exceptions import JWTExtendedException
 from flask_restx import Api
@@ -45,6 +46,7 @@ def create_app(database_url=None, seed=None, testing=False):
     # Without this, every 404 body gets Flask-RESTX's "did you mean" route suggestions.
     app.config["RESTX_ERROR_404_HELP"] = False
     _configure_tokens(app, testing)
+    _allow_browser_origins(app)
 
     _connect_database(database_url or os.getenv("DATABASE_URL") or LOCAL_DATABASE_URL,
                       seed if seed is not None else os.getenv("SEED_DEMO_DATA", "1") == "1")
@@ -66,6 +68,11 @@ def _configure_tokens(app, testing):
     app.config["JWT_SECRET_KEY"] = signing_key
     app.config["JWT_ACCESS_TOKEN_EXPIRES"] = TOKEN_LIFETIME
     JWTManager(app)
+
+
+def _allow_browser_origins(app):
+    origins = [origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin.strip()]
+    CORS(app, origins=origins, allow_headers=["Content-Type", "Authorization"])
 
 
 def _connect_database(url, seed):

@@ -18,12 +18,13 @@ user_input = user_ns.inherit("UserInput", user_update, {
 })
 user_output = user_ns.model("User", {
     "id": fields.String(readonly=True),
-    "email": fields.String,
     "first_name": fields.String,
     "last_name": fields.String,
     "created_at": fields.DateTime(readonly=True),
     "updated_at": fields.DateTime(readonly=True),
 })
+# Email only goes back to its owner; a public user list would leak every address.
+user_private_output = user_ns.inherit("PrivateUser", user_output, {"email": fields.String})
 
 PROFILE_RULES = {"email": v.email, "first_name": v.text, "last_name": v.text}
 CREATE_RULES = {**PROFILE_RULES, "password": v.text}
@@ -43,7 +44,7 @@ class UserList(Resource):
         return data_manager.get_all("user")
 
     @user_ns.expect(user_input)
-    @user_ns.marshal_with(user_output, code=201)
+    @user_ns.marshal_with(user_private_output, code=201)
     @user_ns.response(409, "Email already registered")
     def post(self):
         """Create a user"""
@@ -64,7 +65,7 @@ class UserItem(Resource):
 
     @login_required(user_ns)
     @user_ns.expect(user_update)
-    @user_ns.marshal_with(user_output)
+    @user_ns.marshal_with(user_private_output)
     def put(self, user_id):
         """Update a user's name or email"""
         user = _get_own_user(user_id)

@@ -11,7 +11,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN useradd --create-home appuser
+# appuser owns only the working directory, so a local SQLite file can be created
+# while the code itself stays read-only.
+RUN useradd --create-home appuser && chown appuser /app
 USER appuser
 
 EXPOSE 5000

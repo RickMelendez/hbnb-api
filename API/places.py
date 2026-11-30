@@ -2,7 +2,7 @@ from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
 from API.permissions import current_user_id, get_changeable_or_404, login_required, require_owner
-from API.reviews import create_review, review_input, review_output
+from API.reviews import create_review, person_summary, review_input, review_output
 from Models.place import Place
 from Persistence import data_manager
 
@@ -26,6 +26,13 @@ place_output = place_ns.model("Place", {
     "id": fields.String(readonly=True),
     **place_fields,
     "host_id": fields.String(readonly=True, description="The user who created the place"),
+    "host": fields.Nested(person_summary),
+    "city": fields.Nested(place_ns.model("CitySummary", {"id": fields.String, "name": fields.String})),
+    "country": fields.Nested(
+        place_ns.model("CountrySummary", {"code": fields.String, "name": fields.String}),
+        attribute="city.country"),
+    "amenities": fields.List(fields.Nested(
+        place_ns.model("AmenitySummary", {"id": fields.String, "name": fields.String}))),
     "created_at": fields.DateTime(readonly=True),
     "updated_at": fields.DateTime(readonly=True),
 })

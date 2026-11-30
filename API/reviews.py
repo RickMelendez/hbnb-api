@@ -15,12 +15,19 @@ review_update = review_ns.model("ReviewUpdate", {
     "rating": fields.Integer(min=1, max=5, example=4),
     "comment": fields.String(example="Updated after a second visit."),
 })
+# Public name of a person, embedded in reviews and places so clients skip a lookup.
+person_summary = review_ns.model("PersonSummary", {
+    "id": fields.String,
+    "first_name": fields.String,
+    "last_name": fields.String,
+})
 review_output = review_ns.model("Review", {
     "id": fields.String(readonly=True),
     "place_id": fields.String,
     "user_id": fields.String,
     "rating": fields.Integer,
     "comment": fields.String,
+    "author": fields.Nested(person_summary, attribute="user"),
     "created_at": fields.DateTime(readonly=True),
     "updated_at": fields.DateTime(readonly=True),
 })
