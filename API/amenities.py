@@ -67,8 +67,5 @@ class AmenityItem(Resource):
     def delete(self, amenity_id):
         """Delete an amenity and remove it from every place"""
         v.get_or_404(amenity_ns, "amenity", amenity_id)
-        for place in data_manager.get_all("place"):
-            if amenity_id in place.amenity_ids:
-                place.amenity_ids.remove(amenity_id)
         data_manager.delete(amenity_id, "amenity")
         return "", 204

@@ -1,9 +1,25 @@
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import generate_password_hash
+
+from Persistence.database import Base
 
 from .base_model import BaseModel
 
 
-class User(BaseModel):
+class User(BaseModel, Base):
+    __tablename__ = "users"
+
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+    places: Mapped[list["Place"]] = relationship(
+        back_populates="host", cascade="all, delete-orphan")
+    reviews: Mapped[list["Review"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan")
+
     def __init__(self, email, first_name, last_name, password):
         super().__init__()
         self.email = email

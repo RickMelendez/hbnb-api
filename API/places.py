@@ -52,15 +52,14 @@ def _clean(data, partial):
         v.require_reference(place_ns, "user", cleaned["host_id"], "host_id")
     if "city_id" in cleaned:
         v.require_reference(place_ns, "city", cleaned["city_id"], "city_id")
-    for amenity_id in cleaned.get("amenity_ids", []):
-        v.require_reference(place_ns, "amenity", amenity_id, "amenity_ids")
+    if "amenity_ids" in cleaned:
+        cleaned["amenities"] = [_get_amenity(amenity_id) for amenity_id in cleaned.pop("amenity_ids")]
     return cleaned
 
 
-def delete_place_and_reviews(place_id):
-    for review in data_manager.find("review", place_id=place_id):
-        data_manager.delete(review.id, "review")
-    data_manager.delete(place_id, "place")
+def _get_amenity(amenity_id):
+    v.require_reference(place_ns, "amenity", amenity_id, "amenity_ids")
+    return data_manager.get(amenity_id, "amenity")
 
 
 @place_ns.route("/")
@@ -100,7 +99,7 @@ class PlaceItem(Resource):
     def delete(self, place_id):
         """Delete a place and its reviews"""
         v.get_or_404(place_ns, "place", place_id)
-        delete_place_and_reviews(place_id)
+        data_manager.delete(place_id, "place")
         return "", 204
 
 

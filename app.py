@@ -11,26 +11,49 @@ from API.places import place_ns
 from API.reviews import review_ns
 from API.users import user_ns
 from Persistence import data_manager
-from Persistence.manager import StorageFullError
-from Persistence.seed import seed_demo_data
+from Persistence.bootstrap import init_database
+from Persistence.database import create_db_engine, db_session
+from Persistence.manager import DuplicateEntityError, StorageFullError
 
 COUNTRIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "countries.json")
+LOCAL_DATABASE_URL = "sqlite:///hbnb-dev.db"
 NAMESPACES = (user_ns, place_ns, review_ns, amenity_ns, city_ns, country_ns)
 
 
-def create_app(seed=True):
+def create_app(database_url=None, seed=None, testing=False):
+    """Build the app. With no arguments it reads DATABASE_URL and SEED_DEMO_DATA."""
     app = Flask(__name__)
+    app.config["TESTING"] = testing
     # Without this, every 404 body gets Flask-RESTX's "did you mean" route suggestions.
     app.config["RESTX_ERROR_404_HELP"] = False
 
+    _connect_database(database_url or os.getenv("DATABASE_URL") or LOCAL_DATABASE_URL,
+                      seed if seed is not None else os.getenv("SEED_DEMO_DATA", "1") == "1")
+    _register_api(app)
+
+    @app.teardown_appcontext
+    def remove_session(_error):
+        db_session.remove()
+
+    return app
+
+
+def _connect_database(url, seed):
+    engine = create_db_engine(url)
+    db_session.remove()
+    db_session.configure(bind=engine)
+    init_database(engine, COUNTRIES_FILE, seed, data_manager)
+    db_session.remove()
+
+
+def _register_api(app):
     api = Api(
         app,
         version="2.0",
         title="HBnB API",
         description=(
             "A rental-listing backend inspired by Airbnb: users, places, reviews, "
-            "amenities, cities, and countries. Data lives in memory and resets on "
-            "every deploy, so feel free to create, edit, and delete anything."
+            "amenities, cities, and countries, stored in Postgres."
         ),
         doc="/",
     )
@@ -41,19 +64,15 @@ def create_app(seed=True):
     def handle_storage_full(error):
         return {"message": str(error)}, 503
 
-    data_manager.reset()
-    data_manager.load_countries(COUNTRIES_FILE)
-    if seed:
-        seed_demo_data(data_manager)
-    return app
+    @api.errorhandler(DuplicateEntityError)
+    def handle_duplicate(error):
+        return {"message": str(error)}, 409
 
-
-app = create_app(seed=os.getenv("SEED_DEMO_DATA", "1") == "1")
 
 if __name__ == "__main__":
     # NOTE: debug stays off unless asked for. Werkzeug's debugger lets anyone
     # who sees an error page run Python on the server.
-    app.run(
+    create_app().run(
         debug=os.getenv("FLASK_DEBUG") == "1",
         port=int(os.getenv("PORT", "5000")),
     )

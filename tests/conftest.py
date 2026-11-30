@@ -8,7 +8,7 @@ GUEST = {"email": "guest@test.com", "first_name": "Gil", "last_name": "Guest", "
 
 @pytest.fixture
 def client():
-    return create_app(seed=False).test_client()
+    return create_app(database_url="sqlite://", seed=False, testing=True).test_client()
 
 
 @pytest.fixture

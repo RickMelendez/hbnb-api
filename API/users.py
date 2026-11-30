@@ -1,7 +1,6 @@
 from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
-from API.places import delete_place_and_reviews
 from API.reviews import review_output
 from Models.user import User
 from Persistence import data_manager
@@ -78,10 +77,6 @@ class UserItem(Resource):
     def delete(self, user_id):
         """Delete a user along with the places they host and reviews they wrote"""
         v.get_or_404(user_ns, "user", user_id)
-        for place in data_manager.find("place", host_id=user_id):
-            delete_place_and_reviews(place.id)
-        for review in data_manager.find("review", user_id=user_id):
-            data_manager.delete(review.id, "review")
         data_manager.delete(user_id, "user")
         return "", 204
 

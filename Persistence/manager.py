@@ -1,63 +1,84 @@
-"""In-memory storage shared by every API namespace.
+"""Database-backed storage shared by every API namespace."""
+from sqlalchemy import func, inspect, select
+from sqlalchemy.exc import IntegrityError
 
-shortcut: data lives in process memory and resets on every restart; swap in
-SQLite or Postgres behind IPersistenceManager once data has to survive deploys.
-"""
-import json
-
-from Models.country import Country
+from Models import Amenity, City, Country, Place, Review, User
 from Persistence.ipersistence_manager import IPersistenceManager
 
-# NOTE: the public demo keeps everything in memory, so a cap stops one visitor
-# from filling the server's RAM by looping POST requests.
+# NOTE: the demo is public and the free database is small, so a cap stops one
+# visitor from filling it by looping POST requests.
 MAX_ENTITIES_PER_TYPE = 1000
+
+ENTITY_CLASSES = {
+    "user": User,
+    "country": Country,
+    "city": City,
+    "amenity": Amenity,
+    "place": Place,
+    "review": Review,
+}
 
 
 class StorageFullError(Exception):
     pass
 
 
+class DuplicateEntityError(Exception):
+    pass
+
+
 class DataManager(IPersistenceManager):
-    def __init__(self):
-        self._store = {}
-
-    def reset(self):
-        self._store = {}
-
-    def load_countries(self, path):
-        with open(path, encoding="utf-8") as countries_file:
-            for row in json.load(countries_file):
-                country = Country(code=row["code"].upper(), name=row["name"])
-                self._bucket("country")[country.id] = country
+    def __init__(self, session_provider):
+        self._session = session_provider
 
     def save(self, entity):
-        bucket = self._bucket(_type_of(entity))
-        if entity.id not in bucket and len(bucket) >= MAX_ENTITIES_PER_TYPE:
-            raise StorageFullError(
-                "Demo storage is full. It resets on the next deploy.")
-        bucket[entity.id] = entity
+        session = self._session()
+        if not inspect(entity).persistent:
+            self._ensure_capacity(type(entity))
+        session.add(entity)
+        self._commit(session)
 
     def get(self, entity_id, entity_type):
-        return self._bucket(entity_type).get(entity_id)
+        return self._session().get(ENTITY_CLASSES[entity_type], entity_id)
 
     def update(self, entity):
         self.save(entity)
 
     def delete(self, entity_id, entity_type):
-        return self._bucket(entity_type).pop(entity_id, None) is not None
+        entity = self.get(entity_id, entity_type)
+        if entity is None:
+            return False
+        session = self._session()
+        session.delete(entity)
+        self._commit(session)
+        return True
 
     def get_all(self, entity_type):
-        return list(self._bucket(entity_type).values())
+        return self.find(entity_type)
 
     def find(self, entity_type, **filters):
-        return [
-            entity for entity in self.get_all(entity_type)
-            if all(getattr(entity, key) == value for key, value in filters.items())
-        ]
+        model = ENTITY_CLASSES[entity_type]
+        query = select(model).filter_by(**filters).order_by(*_stable_order(model))
+        return list(self._session().scalars(query))
 
-    def _bucket(self, entity_type):
-        return self._store.setdefault(entity_type, {})
+    def count(self, entity_type):
+        query = select(func.count()).select_from(ENTITY_CLASSES[entity_type])
+        return self._session().scalar(query)
+
+    def _ensure_capacity(self, model):
+        if self._session().scalar(select(func.count()).select_from(model)) >= MAX_ENTITIES_PER_TYPE:
+            raise StorageFullError("The demo is at capacity. Try again later.")
+
+    @staticmethod
+    def _commit(session):
+        try:
+            session.commit()
+        except IntegrityError as error:
+            # The app checks for duplicates first; this catches two requests racing past that check.
+            session.rollback()
+            raise DuplicateEntityError("That record already exists") from error
 
 
-def _type_of(entity):
-    return type(entity).__name__.lower()
+def _stable_order(model):
+    columns = inspect(model).columns
+    return [columns["created_at"]] if "created_at" in columns else list(inspect(model).primary_key)
