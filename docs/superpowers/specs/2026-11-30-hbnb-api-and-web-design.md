@@ -43,7 +43,7 @@ Success: a recruiter opens one link, browses places, registers, logs in, and lea
 ## Approaches considered
 
 1. **Everything in one repo** (API + Postgres + frontend served by Flask, one Render deploy). Least work and one link. Not picked: Ricky wants two repos of his own.
-2. **Two new repos: API on Render, web on Cloudflare Pages.** Picked by Ricky. Shows a clear frontend/backend split and uses his existing Cloudflare account for free static hosting. Costs two deploys and CORS setup.
+2. **Two new repos: API on Render, web on Vercel.** Picked by Ricky. Shows a clear frontend/backend split and uses the Vercel account already connected to his GitHub, so merges deploy automatically. Costs two deploys and CORS setup.
 3. **Frontend as plain HTML/CSS/JS** (the Holberton course format). Smaller, but it reads as a school exercise. Not picked: Ricky chose React + TypeScript + Vite.
 
 Postgres host: **Neon free tier** (my call). Supabase free projects pause after 7 idle days, so a recruiter could find the app down; Render's free Postgres expires after 30 days. Neon scales to zero and wakes on connect.
@@ -63,7 +63,7 @@ Starts from the current `holbertonschool-hbnb` code on `main` (see open question
   - All reads stay public.
 - **Responses the web needs:** place responses add `host` (first and last name), `city` (name), and `country` (code and name); review responses add the author's first and last name. This saves the web app from extra lookups per card.
 - **Swagger:** stays at `/`, with an **Authorize** button for the Bearer token so recruiters can try protected endpoints.
-- **CORS:** `flask-cors`, allowing only the origins in `ALLOWED_ORIGINS` (the Pages URL and local dev).
+- **CORS:** `flask-cors`, allowing only the origins in `ALLOWED_ORIGINS` (the Vercel URL and local dev).
 - **Config (Render env vars):** `DATABASE_URL`, `JWT_SECRET_KEY` (the app refuses to start without it outside tests), `ALLOWED_ORIGINS`. Nothing secret in the repo; `.env.example` lists the names.
 - **Kept from today:** request validation and its 400/404/409 messages, the per-type row cap (now protecting Neon's 0.5 GB), debug off, single gunicorn worker with threads.
 - **Seed data** matches the designs in `docs/designs/`:
@@ -91,7 +91,7 @@ Starts from the current `holbertonschool-hbnb` code on `main` (see open question
 - **Look:** taken from the Grok designs saved in `docs/designs/` (`landing.png`, `place-detail.png`, `login.png`, `mobile-landing.png`, and `landing-loading.png`), which get copied into `hbnb-web`: warm cream background, dark brown text, terracotta accent, bold serif display headings, sans-serif body, soft blurred color glows, rounded cards, pill buttons. This intentionally overrides the generic design system in Ricky's CLAUDE.md (which avoids off-white backgrounds and pill CTAs), because these are his own designs for this project.
 - **Responsive:** single column under about 720px, as in the mobile design.
 - **Tests:** Vitest and Testing Library for the API client's error handling, the review form showing only when logged in, and login storing the token.
-- **Deploy:** Cloudflare Pages (free), built with `npm run build`, with an SPA fallback so deep links like `/places/:id` load.
+- **Deploy:** Vercel (free Hobby plan), connected to the GitHub repo so every merge to `main` publishes. `vercel.json` rewrites every path to `index.html` so deep links like `/places/:id` load. *(Changed from Cloudflare Pages on 2026-11-30: Vercel was already connected to Ricky's GitHub.)*
 
 ## Rollout
 
@@ -100,7 +100,7 @@ Who does what *(my call)*: Claude creates the two GitHub repos (`gh`), writes th
 1. **Claude:** create `hbnb-api` and `hbnb-web` on GitHub; build `hbnb-api` locally; get the tests green.
 2. **Ricky:** create the Neon database; create the new Render web service from `hbnb-api`; set `DATABASE_URL`, `JWT_SECRET_KEY` (Claude provides a command to generate one locally), and `ALLOWED_ORIGINS`. Checkpoint: Ricky sends the service URL.
 3. **Claude:** smoke-test the live API.
-4. **Claude:** build `hbnb-web` against the live API and deploy it to Cloudflare Pages. Checkpoint: Ricky adds the Pages URL to `ALLOWED_ORIGINS`.
+4. **Ricky:** import `hbnb-web` into Vercel and set `VITE_API_URL` to the live API. Checkpoint: Ricky adds the Vercel URL to `ALLOWED_ORIGINS`.
 5. **Claude:** update both READMEs with both links (PRs).
 6. **Ricky, after Claude asks for a go-ahead:** archive `holbertonschool-hbnb-db`, `holbertonschool-hbnb-client`, and `holbertonschool-hbnb`, and delete the old Render service.
 7. Run rederive.

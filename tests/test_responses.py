@@ -1,7 +1,7 @@
 from app import create_app
 from tests.conftest import HOST
 
-WEB_ORIGIN = "https://hbnb-web.pages.dev"
+WEB_ORIGIN = "https://hbnb-web.vercel.app"
 
 
 def find_place(client, name):
