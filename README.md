@@ -2,7 +2,7 @@
 
 A REST backend for a rental-listing app inspired by Airbnb, built with Flask, Flask-RESTX, SQLAlchemy, and Postgres. It manages users, places, reviews, amenities, cities, and countries, uses JWT login for every write, and documents each endpoint with interactive Swagger UI.
 
-**Live API:** _link added after deploy_. **Web app:** _link added after deploy_ ([hbnb-web](https://github.com/RickMelendez/hbnb-web)).
+**Live API (Swagger):** [hbnb-api.onrender.com](https://hbnb-api.onrender.com). **Web app:** [hbnb-web.vercel.app](https://hbnb-web.vercel.app) ([source](https://github.com/RickMelendez/hbnb-web)).
 
 > The API runs on Render's free tier, which sleeps after 15 minutes without traffic. If the first request takes up to a minute, the server is waking up.
 
