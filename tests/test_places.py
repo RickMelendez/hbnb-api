@@ -44,3 +44,24 @@ def test_should_delete_reviews_when_their_place_is_deleted(client, place_id, rev
     client.delete(f"/places/{place_id}", headers=host_headers)
 
     assert client.get(f"/reviews/{review_id}").status_code == 404
+
+
+def test_should_return_400_when_a_name_is_longer_than_the_column(client, place_body, host_headers):
+    response = client.post("/places/", json={**place_body, "name": "x" * 201}, headers=host_headers)
+
+    assert response.status_code == 400
+
+
+def test_should_return_400_when_room_count_is_absurd(client, place_body, host_headers):
+    response = client.post("/places/", json={**place_body, "number_of_rooms": 10_000_000_000}, headers=host_headers)
+
+    assert response.status_code == 400
+
+
+def test_should_return_400_when_price_is_infinite(client, place_body, host_headers):
+    body = '{"price_per_night": Infinity}'
+
+    response = client.put(f"/places/{client.post('/places/', json=place_body, headers=host_headers).json['id']}",
+                          data=body, content_type="application/json", headers=host_headers)
+
+    assert response.status_code == 400

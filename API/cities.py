@@ -3,6 +3,7 @@ from flask_restx import Namespace, Resource, fields
 from API import validation as v
 from API.permissions import get_changeable_or_404, login_required
 from Models.city import City
+from Models.limits import NAME_LENGTH
 from Persistence import data_manager
 
 city_ns = Namespace("cities", description="Cities that places belong to")
@@ -19,7 +20,7 @@ city_output = city_ns.model("City", {
     "updated_at": fields.DateTime(readonly=True),
 })
 
-RULES = {"name": v.text, "country_code": v.text}
+RULES = {"name": v.text(NAME_LENGTH), "country_code": v.text(NAME_LENGTH)}
 
 
 def _clean(data, partial):

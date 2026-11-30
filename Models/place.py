@@ -1,9 +1,8 @@
 from sqlalchemy import Column, Float, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from Persistence.database import Base
-
-from .base_model import BaseModel
+from .base_model import Base, BaseModel
+from .limits import ADDRESS_LENGTH, TITLE_LENGTH
 
 place_amenities = Table(
     "place_amenities",
@@ -16,9 +15,9 @@ place_amenities = Table(
 class Place(BaseModel, Base):
     __tablename__ = "places"
 
-    name: Mapped[str] = mapped_column(String(200))
+    name: Mapped[str] = mapped_column(String(TITLE_LENGTH))
     description: Mapped[str] = mapped_column(Text)
-    address: Mapped[str] = mapped_column(String(300))
+    address: Mapped[str] = mapped_column(String(ADDRESS_LENGTH))
     city_id: Mapped[str] = mapped_column(ForeignKey("cities.id"))
     host_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     latitude: Mapped[float] = mapped_column(Float)

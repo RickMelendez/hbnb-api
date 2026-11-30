@@ -1,15 +1,14 @@
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from Persistence.database import Base
-
-from .base_model import BaseModel
+from .base_model import Base, BaseModel
+from .limits import NAME_LENGTH
 
 
 class Amenity(BaseModel, Base):
     __tablename__ = "amenities"
 
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH), unique=True)
 
     def __init__(self, name):
         super().__init__()

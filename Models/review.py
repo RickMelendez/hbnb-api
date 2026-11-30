@@ -1,9 +1,7 @@
 from sqlalchemy import ForeignKey, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from Persistence.database import Base
-
-from .base_model import BaseModel
+from .base_model import Base, BaseModel
 
 
 class Review(BaseModel, Base):

@@ -3,10 +3,12 @@
 Each rule takes (ns, field, value) and returns the cleaned value, or aborts
 the request with a 400 that names the field.
 """
+import math
 import re
 
 from flask import request
 
+from Models.limits import EMAIL_LENGTH
 from Persistence import data_manager
 
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
@@ -31,20 +33,31 @@ def clean_fields(ns, data, rules, partial=False):
     return cleaned
 
 
-def text(ns, field, value):
-    if not isinstance(value, str) or not value.strip():
-        ns.abort(400, f"'{field}' must be a non-empty string")
-    return value.strip()
+def text(max_length):
+    def rule(ns, field, value):
+        value = possibly_empty_text(max_length)(ns, field, value)
+        if not value:
+            ns.abort(400, f"'{field}' must be a non-empty string")
+        return value
+    return rule
 
 
-def possibly_empty_text(ns, field, value):
-    if not isinstance(value, str):
-        ns.abort(400, f"'{field}' must be a string")
-    return value.strip()
+def possibly_empty_text(max_length):
+    def rule(ns, field, value):
+        if not isinstance(value, str):
+            ns.abort(400, f"'{field}' must be a string")
+        # Postgres can't store NUL characters, so they would fail at save time as a 500.
+        if "\x00" in value:
+            ns.abort(400, f"'{field}' can't contain null characters")
+        value = value.strip()
+        if len(value) > max_length:
+            ns.abort(400, f"'{field}' must be at most {max_length} characters")
+        return value
+    return rule
 
 
 def email(ns, field, value):
-    value = text(ns, field, value).lower()
+    value = text(EMAIL_LENGTH)(ns, field, value).lower()
     if not EMAIL_PATTERN.match(value):
         ns.abort(400, f"'{field}' must be a valid email address")
     return value
@@ -69,6 +82,9 @@ def _number_rule(minimum, maximum, allowed_types):
         # bool is a subclass of int in Python, so True would otherwise pass as 1.
         if isinstance(value, bool) or not isinstance(value, allowed_types):
             ns.abort(400, f"'{field}' must be a number")
+        # JSON parsing accepts Infinity and NaN, which would make every later response invalid JSON.
+        if not math.isfinite(value):
+            ns.abort(400, f"'{field}' must be a finite number")
         if minimum is not None and value < minimum:
             ns.abort(400, f"'{field}' must be at least {minimum}")
         if maximum is not None and value > maximum:

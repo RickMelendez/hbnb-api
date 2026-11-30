@@ -73,3 +73,9 @@ def test_should_list_reviews_written_by_a_user(client, guest_id, review_id):
     body = client.get(f"/users/{guest_id}/reviews").json
 
     assert [review["id"] for review in body] == [review_id]
+
+
+def test_should_return_400_when_first_name_is_longer_than_the_column(client):
+    response = client.post("/users/", json={**HOST, "first_name": "x" * 101})
+
+    assert response.status_code == 400

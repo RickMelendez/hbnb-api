@@ -36,11 +36,11 @@ def seed_demo_data(data_manager):
         Review(canal_loft.id, nia.id, 4, "The light in the kitchen was excellent."),
     ]
 
-    # Parents first, so every foreign key points at a saved row.
-    for entity in (grace, ada, nia, kitchen, wifi, san_juan, ponce,
-                   canal_loft, hill_studio, *reviews):
+    entities = (grace, ada, nia, kitchen, wifi, san_juan, ponce, canal_loft, hill_studio, *reviews)
+    for entity in entities:
         entity.is_seed = True
-        data_manager.save(entity)
+    # One transaction: a crash mid-seed leaves no half-seeded rows behind.
+    data_manager.save_all(entities)
 
 
 def _demo_user(email, first_name, last_name):

@@ -4,6 +4,7 @@ from flask_restx import Namespace, Resource, fields
 from API import validation as v
 from API.permissions import current_user_id, login_required
 from API.users import user_private_output
+from Models.limits import PASSWORD_LENGTH
 from Persistence import data_manager
 
 auth_ns = Namespace("auth", description="Log in, then use the token on writes")
@@ -16,7 +17,7 @@ token_output = auth_ns.model("AccessToken", {
     "access_token": fields.String(description="Send as: Authorization: Bearer <token>"),
 })
 
-LOGIN_RULES = {"email": v.email, "password": v.text}
+LOGIN_RULES = {"email": v.email, "password": v.text(PASSWORD_LENGTH)}
 INVALID_LOGIN_MESSAGE = "Invalid email or password"
 
 

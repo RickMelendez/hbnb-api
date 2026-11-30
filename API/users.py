@@ -3,6 +3,7 @@ from flask_restx import Namespace, Resource, fields
 from API import validation as v
 from API.permissions import get_changeable_or_404, login_required, require_owner
 from API.reviews import review_output
+from Models.limits import NAME_LENGTH, PASSWORD_LENGTH
 from Models.user import User
 from Persistence import data_manager
 
@@ -26,8 +27,8 @@ user_output = user_ns.model("User", {
 # Email only goes back to its owner; a public user list would leak every address.
 user_private_output = user_ns.inherit("PrivateUser", user_output, {"email": fields.String})
 
-PROFILE_RULES = {"email": v.email, "first_name": v.text, "last_name": v.text}
-CREATE_RULES = {**PROFILE_RULES, "password": v.text}
+PROFILE_RULES = {"email": v.email, "first_name": v.text(NAME_LENGTH), "last_name": v.text(NAME_LENGTH)}
+CREATE_RULES = {**PROFILE_RULES, "password": v.text(PASSWORD_LENGTH)}
 
 
 def _ensure_email_available(email, current_id=None):

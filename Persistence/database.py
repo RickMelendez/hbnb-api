@@ -1,15 +1,12 @@
 """SQLAlchemy engine setup and the session every repository call goes through."""
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import DeclarativeBase, scoped_session, sessionmaker
+from sqlalchemy.orm import scoped_session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 POSTGRES_SCHEMES = ("postgres://", "postgresql://")
 PSYCOPG_SCHEME = "postgresql+psycopg://"
 IN_MEMORY_SQLITE_URL = "sqlite://"
 
-
-class Base(DeclarativeBase):
-    pass
 
 
 # One session per thread; the app removes it after each request.

@@ -3,6 +3,7 @@ from flask_restx import Namespace, Resource, fields
 from API import validation as v
 from API.permissions import current_user_id, get_changeable_or_404, login_required, require_owner
 from API.reviews import create_review, person_summary, review_input, review_output
+from Models.limits import ADDRESS_LENGTH, LONG_TEXT_LENGTH, MAX_COUNT, TITLE_LENGTH
 from Models.place import Place
 from Persistence import data_manager
 
@@ -38,16 +39,16 @@ place_output = place_ns.model("Place", {
 })
 
 REQUIRED_RULES = {
-    "name": v.text,
-    "description": v.possibly_empty_text,
-    "address": v.text,
-    "city_id": v.text,
+    "name": v.text(TITLE_LENGTH),
+    "description": v.possibly_empty_text(LONG_TEXT_LENGTH),
+    "address": v.text(ADDRESS_LENGTH),
+    "city_id": v.text(ADDRESS_LENGTH),
     "latitude": v.number(-90, 90),
     "longitude": v.number(-180, 180),
-    "number_of_rooms": v.integer(minimum=0),
-    "number_of_bathrooms": v.integer(minimum=0),
+    "number_of_rooms": v.integer(0, MAX_COUNT),
+    "number_of_bathrooms": v.integer(0, MAX_COUNT),
     "price_per_night": v.number(minimum=0),
-    "max_guests": v.integer(minimum=1),
+    "max_guests": v.integer(1, MAX_COUNT),
 }
 OPTIONAL_RULES = {"amenity_ids": v.id_list}
 

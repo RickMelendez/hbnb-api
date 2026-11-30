@@ -3,6 +3,7 @@ from flask_restx import Namespace, Resource, fields
 from API import validation as v
 from API.permissions import get_changeable_or_404, login_required
 from Models.amenity import Amenity
+from Models.limits import NAME_LENGTH
 from Persistence import data_manager
 
 amenity_ns = Namespace("amenities", description="Features a place can offer")
@@ -17,7 +18,7 @@ amenity_output = amenity_ns.model("Amenity", {
     "updated_at": fields.DateTime(readonly=True),
 })
 
-RULES = {"name": v.text}
+RULES = {"name": v.text(NAME_LENGTH)}
 
 
 def _ensure_name_available(name, current_id=None):

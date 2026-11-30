@@ -1,16 +1,15 @@
 from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from Persistence.database import Base
-
-from .base_model import BaseModel
+from .base_model import Base, BaseModel
+from .limits import NAME_LENGTH
 
 
 class City(BaseModel, Base):
     __tablename__ = "cities"
     __table_args__ = (UniqueConstraint("country_code", "name"),)
 
-    name: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     country_code: Mapped[str] = mapped_column(ForeignKey("countries.code"))
 
     country: Mapped["Country"] = relationship()

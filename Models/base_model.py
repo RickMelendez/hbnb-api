@@ -3,11 +3,15 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 def utc_now():
     return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    """Registry of every table, used to create the schema."""
 
 
 class BaseModel:

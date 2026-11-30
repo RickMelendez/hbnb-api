@@ -2,6 +2,7 @@ from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
 from API.permissions import current_user_id, get_changeable_or_404, login_required, require_owner
+from Models.limits import LONG_TEXT_LENGTH
 from Models.review import Review
 from Persistence import data_manager
 
@@ -32,7 +33,7 @@ review_output = review_ns.model("Review", {
     "updated_at": fields.DateTime(readonly=True),
 })
 
-REVIEW_RULES = {"rating": v.integer(1, 5), "comment": v.text}
+REVIEW_RULES = {"rating": v.integer(1, 5), "comment": v.text(LONG_TEXT_LENGTH)}
 
 
 def create_review(ns, place, data):

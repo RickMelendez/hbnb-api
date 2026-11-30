@@ -46,3 +46,11 @@ def test_should_return_204_when_deleting_a_review(client, review_id, guest_heade
     response = client.delete(f"/reviews/{review_id}", headers=guest_headers)
 
     assert response.status_code == 204
+
+
+def test_should_return_400_when_comment_contains_a_null_character(client, place_id, guest_headers):
+    body = {"rating": 4, "comment": "a\u0000b"}
+
+    response = client.post(f"/places/{place_id}/reviews", json=body, headers=guest_headers)
+
+    assert response.status_code == 400
