@@ -1,13 +1,13 @@
 from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
+from API.permissions import current_user_id, get_changeable_or_404, login_required, require_owner
 from Models.review import Review
 from Persistence import data_manager
 
 review_ns = Namespace("reviews", description="Guest reviews of places")
 
 review_input = review_ns.model("ReviewInput", {
-    "user_id": fields.String(required=True, description="Guest writing the review"),
     "rating": fields.Integer(required=True, min=1, max=5, example=5),
     "comment": fields.String(required=True, example="Great stay, would book again."),
 })
@@ -25,17 +25,16 @@ review_output = review_ns.model("Review", {
     "updated_at": fields.DateTime(readonly=True),
 })
 
-CREATE_RULES = {"user_id": v.text, "rating": v.integer(1, 5), "comment": v.text}
-UPDATE_RULES = {"rating": v.integer(1, 5), "comment": v.text}
+REVIEW_RULES = {"rating": v.integer(1, 5), "comment": v.text}
 
 
 def create_review(ns, place, data):
     """Shared by POST /places/<id>/reviews, which owns the place lookup."""
-    cleaned = v.clean_fields(ns, data, CREATE_RULES)
-    v.require_reference(ns, "user", cleaned["user_id"], "user_id")
-    if cleaned["user_id"] == place.host_id:
+    cleaned = v.clean_fields(ns, data, REVIEW_RULES)
+    author_id = current_user_id()
+    if author_id == place.host_id:
         ns.abort(400, "Hosts cannot review their own place")
-    review = Review(place_id=place.id, **cleaned)
+    review = Review(place_id=place.id, user_id=author_id, **cleaned)
     data_manager.save(review)
     return review
 
@@ -56,19 +55,27 @@ class ReviewItem(Resource):
         """Get one review"""
         return v.get_or_404(review_ns, "review", review_id)
 
+    @login_required(review_ns)
     @review_ns.expect(review_update)
     @review_ns.marshal_with(review_output)
     def put(self, review_id):
-        """Change a review's rating or comment"""
-        review = v.get_or_404(review_ns, "review", review_id)
+        """Change your review's rating or comment"""
+        review = _get_own_review(review_id)
         body = v.get_json_body(review_ns)
-        review.update(v.clean_fields(review_ns, body, UPDATE_RULES, partial=True))
+        review.update(v.clean_fields(review_ns, body, REVIEW_RULES, partial=True))
         data_manager.update(review)
         return review
 
+    @login_required(review_ns)
     @review_ns.response(204, "Review deleted")
     def delete(self, review_id):
-        """Delete a review"""
-        v.get_or_404(review_ns, "review", review_id)
+        """Delete your review"""
+        _get_own_review(review_id)
         data_manager.delete(review_id, "review")
         return "", 204
+
+
+def _get_own_review(review_id):
+    review = get_changeable_or_404(review_ns, "review", review_id)
+    require_owner(review_ns, review.user_id, "change reviews you wrote")
+    return review

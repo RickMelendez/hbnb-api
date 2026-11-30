@@ -25,32 +25,32 @@ def test_should_list_cities_of_a_country(client, city_id):
     assert [city["id"] for city in body] == [city_id]
 
 
-def test_should_return_400_when_city_country_does_not_exist(client):
-    response = client.post("/cities/", json={"name": "Atlantis", "country_code": "ZZ"})
+def test_should_return_400_when_city_country_does_not_exist(client, host_headers):
+    response = client.post("/cities/", json={"name": "Atlantis", "country_code": "ZZ"}, headers=host_headers)
 
     assert response.status_code == 400
 
 
-def test_should_return_409_for_duplicate_city_in_same_country(client, city_id):
-    response = client.post("/cities/", json={"name": "san juan", "country_code": "pr"})
+def test_should_return_409_for_duplicate_city_in_same_country(client, city_id, host_headers):
+    response = client.post("/cities/", json={"name": "san juan", "country_code": "pr"}, headers=host_headers)
 
     assert response.status_code == 409
 
 
-def test_should_return_409_when_deleting_a_city_that_has_places(client, city_id, place_id):
-    response = client.delete(f"/cities/{city_id}")
+def test_should_return_409_when_deleting_a_city_that_has_places(client, city_id, place_id, host_headers):
+    response = client.delete(f"/cities/{city_id}", headers=host_headers)
 
     assert response.status_code == 409
 
 
-def test_should_return_409_for_duplicate_amenity_name(client, amenity_id):
-    response = client.post("/amenities/", json={"name": "wifi"})
+def test_should_return_409_for_duplicate_amenity_name(client, amenity_id, host_headers):
+    response = client.post("/amenities/", json={"name": "wifi"}, headers=host_headers)
 
     assert response.status_code == 409
 
 
-def test_should_remove_deleted_amenity_from_places(client, amenity_id, place_id):
-    client.delete(f"/amenities/{amenity_id}")
+def test_should_remove_deleted_amenity_from_places(client, amenity_id, place_id, host_headers):
+    client.delete(f"/amenities/{amenity_id}", headers=host_headers)
 
     assert client.get(f"/places/{place_id}").json["amenity_ids"] == []
 
@@ -61,9 +61,9 @@ def test_should_serve_swagger_ui_at_root(client):
     assert b"swagger" in response.data.lower()
 
 
-def test_should_return_503_when_demo_storage_is_full(client, monkeypatch):
+def test_should_return_503_when_demo_storage_is_full(client, host_headers, monkeypatch):
     monkeypatch.setattr(manager, "MAX_ENTITIES_PER_TYPE", 0)
 
-    response = client.post("/amenities/", json={"name": "Sauna"})
+    response = client.post("/amenities/", json={"name": "Sauna"}, headers=host_headers)
 
     assert response.status_code == 503

@@ -51,20 +51,20 @@ def test_should_return_404_for_unknown_user(client):
     assert response.status_code == 404
 
 
-def test_should_update_only_the_fields_sent(client, host_id):
-    body = client.put(f"/users/{host_id}", json={"first_name": "Hanna"}).json
+def test_should_update_only_the_fields_sent(client, host_id, host_headers):
+    body = client.put(f"/users/{host_id}", json={"first_name": "Hanna"}, headers=host_headers).json
 
     assert (body["first_name"], body["last_name"]) == ("Hanna", HOST["last_name"])
 
 
-def test_should_return_409_when_updating_to_another_users_email(client, host_id, guest_id):
-    response = client.put(f"/users/{guest_id}", json={"email": HOST["email"]})
+def test_should_return_409_when_updating_to_another_users_email(client, host_id, guest_id, guest_headers):
+    response = client.put(f"/users/{guest_id}", json={"email": HOST["email"]}, headers=guest_headers)
 
     assert response.status_code == 409
 
 
-def test_should_delete_places_hosted_by_a_deleted_user(client, host_id, place_id):
-    client.delete(f"/users/{host_id}")
+def test_should_delete_places_hosted_by_a_deleted_user(client, host_id, place_id, host_headers):
+    client.delete(f"/users/{host_id}", headers=host_headers)
 
     assert client.get(f"/places/{place_id}").status_code == 404
 

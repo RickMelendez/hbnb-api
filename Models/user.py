@@ -1,6 +1,6 @@
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from Persistence.database import Base
 
@@ -27,3 +27,6 @@ class User(BaseModel, Base):
         self.last_name = last_name
         # NOTE: only the hash is kept, so a password can never leak through the API.
         self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)

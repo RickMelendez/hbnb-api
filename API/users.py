@@ -1,6 +1,7 @@
 from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
+from API.permissions import get_changeable_or_404, login_required, require_owner
 from API.reviews import review_output
 from Models.user import User
 from Persistence import data_manager
@@ -61,11 +62,12 @@ class UserItem(Resource):
         """Get one user"""
         return v.get_or_404(user_ns, "user", user_id)
 
+    @login_required(user_ns)
     @user_ns.expect(user_update)
     @user_ns.marshal_with(user_output)
     def put(self, user_id):
         """Update a user's name or email"""
-        user = v.get_or_404(user_ns, "user", user_id)
+        user = _get_own_user(user_id)
         cleaned = v.clean_fields(user_ns, v.get_json_body(user_ns), PROFILE_RULES, partial=True)
         if "email" in cleaned:
             _ensure_email_available(cleaned["email"], current_id=user.id)
@@ -73,10 +75,11 @@ class UserItem(Resource):
         data_manager.update(user)
         return user
 
+    @login_required(user_ns)
     @user_ns.response(204, "User, their places, and their reviews deleted")
     def delete(self, user_id):
         """Delete a user along with the places they host and reviews they wrote"""
-        v.get_or_404(user_ns, "user", user_id)
+        _get_own_user(user_id)
         data_manager.delete(user_id, "user")
         return "", 204
 
@@ -89,3 +92,9 @@ class UserReviews(Resource):
         """List the reviews a user has written"""
         v.get_or_404(user_ns, "user", user_id)
         return data_manager.find("review", user_id=user_id)
+
+
+def _get_own_user(user_id):
+    user = get_changeable_or_404(user_ns, "user", user_id)
+    require_owner(user_ns, user.id, "change your own account")
+    return user

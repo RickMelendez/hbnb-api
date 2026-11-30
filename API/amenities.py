@@ -1,6 +1,7 @@
 from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
+from API.permissions import get_changeable_or_404, login_required
 from Models.amenity import Amenity
 from Persistence import data_manager
 
@@ -32,6 +33,7 @@ class AmenityList(Resource):
         """List every amenity"""
         return data_manager.get_all("amenity")
 
+    @login_required(amenity_ns)
     @amenity_ns.expect(amenity_input)
     @amenity_ns.marshal_with(amenity_output, code=201)
     @amenity_ns.response(409, "Amenity already exists")
@@ -52,20 +54,22 @@ class AmenityItem(Resource):
         """Get one amenity"""
         return v.get_or_404(amenity_ns, "amenity", amenity_id)
 
+    @login_required(amenity_ns)
     @amenity_ns.expect(amenity_input)
     @amenity_ns.marshal_with(amenity_output)
     def put(self, amenity_id):
         """Rename an amenity"""
-        amenity = v.get_or_404(amenity_ns, "amenity", amenity_id)
+        amenity = get_changeable_or_404(amenity_ns, "amenity", amenity_id)
         cleaned = v.clean_fields(amenity_ns, v.get_json_body(amenity_ns), RULES)
         _ensure_name_available(cleaned["name"], current_id=amenity.id)
         amenity.update(cleaned)
         data_manager.update(amenity)
         return amenity
 
+    @login_required(amenity_ns)
     @amenity_ns.response(204, "Amenity deleted")
     def delete(self, amenity_id):
         """Delete an amenity and remove it from every place"""
-        v.get_or_404(amenity_ns, "amenity", amenity_id)
+        get_changeable_or_404(amenity_ns, "amenity", amenity_id)
         data_manager.delete(amenity_id, "amenity")
         return "", 204

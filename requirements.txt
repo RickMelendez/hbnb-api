@@ -4,3 +4,4 @@ gunicorn==27.0.1
 Werkzeug==3.1.9
 SQLAlchemy==2.1.8
 psycopg[binary]==3.3.9
+Flask-JWT-Extended==4.7.4

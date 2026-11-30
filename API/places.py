@@ -1,6 +1,7 @@
 from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
+from API.permissions import current_user_id, get_changeable_or_404, login_required, require_owner
 from API.reviews import create_review, review_input, review_output
 from Models.place import Place
 from Persistence import data_manager
@@ -12,7 +13,6 @@ place_fields = {
     "description": fields.String(required=True, example="Steps from the sand."),
     "address": fields.String(required=True, example="5 Calle Marina"),
     "city_id": fields.String(required=True, description="Must match an existing city"),
-    "host_id": fields.String(required=True, description="Must match an existing user"),
     "latitude": fields.Float(required=True, min=-90, max=90, example=18.47),
     "longitude": fields.Float(required=True, min=-180, max=180, example=-66.11),
     "number_of_rooms": fields.Integer(required=True, min=0, example=1),
@@ -25,6 +25,7 @@ place_input = place_ns.model("PlaceInput", place_fields)
 place_output = place_ns.model("Place", {
     "id": fields.String(readonly=True),
     **place_fields,
+    "host_id": fields.String(readonly=True, description="The user who created the place"),
     "created_at": fields.DateTime(readonly=True),
     "updated_at": fields.DateTime(readonly=True),
 })
@@ -34,7 +35,6 @@ REQUIRED_RULES = {
     "description": v.possibly_empty_text,
     "address": v.text,
     "city_id": v.text,
-    "host_id": v.text,
     "latitude": v.number(-90, 90),
     "longitude": v.number(-180, 180),
     "number_of_rooms": v.integer(minimum=0),
@@ -48,8 +48,6 @@ OPTIONAL_RULES = {"amenity_ids": v.id_list}
 def _clean(data, partial):
     cleaned = v.clean_fields(place_ns, data, REQUIRED_RULES, partial=partial)
     cleaned.update(v.clean_fields(place_ns, data, OPTIONAL_RULES, partial=True))
-    if "host_id" in cleaned:
-        v.require_reference(place_ns, "user", cleaned["host_id"], "host_id")
     if "city_id" in cleaned:
         v.require_reference(place_ns, "city", cleaned["city_id"], "city_id")
     if "amenity_ids" in cleaned:
@@ -69,11 +67,12 @@ class PlaceList(Resource):
         """List every place"""
         return data_manager.get_all("place")
 
+    @login_required(place_ns)
     @place_ns.expect(place_input)
     @place_ns.marshal_with(place_output, code=201)
     def post(self):
-        """Create a place"""
-        place = Place(**_clean(v.get_json_body(place_ns), partial=False))
+        """Create a place hosted by the logged-in user"""
+        place = Place(host_id=current_user_id(), **_clean(v.get_json_body(place_ns), partial=False))
         data_manager.save(place)
         return place, 201
 
@@ -86,21 +85,29 @@ class PlaceItem(Resource):
         """Get one place"""
         return v.get_or_404(place_ns, "place", place_id)
 
+    @login_required(place_ns)
     @place_ns.expect(place_input)
     @place_ns.marshal_with(place_output)
     def put(self, place_id):
-        """Update any of a place's fields"""
-        place = v.get_or_404(place_ns, "place", place_id)
+        """Update any of your place's fields"""
+        place = _get_own_place(place_id)
         place.update(_clean(v.get_json_body(place_ns), partial=True))
         data_manager.update(place)
         return place
 
+    @login_required(place_ns)
     @place_ns.response(204, "Place and its reviews deleted")
     def delete(self, place_id):
-        """Delete a place and its reviews"""
-        v.get_or_404(place_ns, "place", place_id)
+        """Delete your place and its reviews"""
+        _get_own_place(place_id)
         data_manager.delete(place_id, "place")
         return "", 204
+
+
+def _get_own_place(place_id):
+    place = get_changeable_or_404(place_ns, "place", place_id)
+    require_owner(place_ns, place.host_id, "change places you host")
+    return place
 
 
 @place_ns.route("/<string:place_id>/reviews")
@@ -112,9 +119,10 @@ class PlaceReviews(Resource):
         v.get_or_404(place_ns, "place", place_id)
         return data_manager.find("review", place_id=place_id)
 
+    @login_required(place_ns)
     @place_ns.expect(review_input)
     @place_ns.marshal_with(review_output, code=201)
     def post(self, place_id):
-        """Review a place (hosts cannot review their own)"""
+        """Review a place as the logged-in user (hosts cannot review their own)"""
         place = v.get_or_404(place_ns, "place", place_id)
         return create_review(place_ns, place, v.get_json_body(place_ns)), 201

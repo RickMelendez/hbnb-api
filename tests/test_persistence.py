@@ -5,6 +5,7 @@ from Models.user import User
 from Persistence import data_manager
 from Persistence.database import to_sqlalchemy_url
 from Persistence.manager import DuplicateEntityError
+from tests.conftest import HOST, log_in, register
 
 
 def test_should_use_psycopg_driver_for_postgres_urls():
@@ -36,8 +37,8 @@ def test_should_not_reseed_a_database_that_has_places(tmp_path):
 
 def test_should_keep_data_after_an_app_restart(tmp_path):
     url = f"sqlite:///{tmp_path / 'persist.db'}"
-    create_app(database_url=url, seed=False, testing=True).test_client().post(
-        "/amenities/", json={"name": "Sauna"})
+    first_run = create_app(database_url=url, seed=False, testing=True).test_client()
+    first_run.post("/amenities/", json={"name": "Sauna"}, headers=log_in(first_run, register(first_run, HOST)))
 
     client = create_app(database_url=url, seed=False, testing=True).test_client()
 

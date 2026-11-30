@@ -1,10 +1,15 @@
 """HBnB API entrypoint. Swagger UI is served at the root URL."""
 import os
+from datetime import timedelta
 
 from flask import Flask
+from flask_jwt_extended import JWTManager
+from flask_jwt_extended.exceptions import JWTExtendedException
 from flask_restx import Api
+from jwt.exceptions import PyJWTError
 
 from API.amenities import amenity_ns
+from API.auth import auth_ns
 from API.cities import city_ns
 from API.countries import country_ns
 from API.places import place_ns
@@ -17,7 +22,20 @@ from Persistence.manager import DuplicateEntityError, StorageFullError
 
 COUNTRIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "countries.json")
 LOCAL_DATABASE_URL = "sqlite:///hbnb-dev.db"
-NAMESPACES = (user_ns, place_ns, review_ns, amenity_ns, city_ns, country_ns)
+NAMESPACES = (auth_ns, user_ns, place_ns, review_ns, amenity_ns, city_ns, country_ns)
+TOKEN_LIFETIME = timedelta(hours=24)
+# Only used when testing=True; a real deploy must provide JWT_SECRET_KEY.
+# HS256 keys shorter than 32 bytes are below the RFC 7518 minimum and easier to brute-force.
+MIN_SIGNING_KEY_LENGTH = 32
+TESTING_SIGNING_KEY = "insecure-signing-key-used-only-by-the-test-suite"
+SWAGGER_AUTHORIZATIONS = {
+    "Bearer": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "Log in with POST /auth/login, then enter: Bearer <access_token>",
+    },
+}
 
 
 def create_app(database_url=None, seed=None, testing=False):
@@ -26,6 +44,7 @@ def create_app(database_url=None, seed=None, testing=False):
     app.config["TESTING"] = testing
     # Without this, every 404 body gets Flask-RESTX's "did you mean" route suggestions.
     app.config["RESTX_ERROR_404_HELP"] = False
+    _configure_tokens(app, testing)
 
     _connect_database(database_url or os.getenv("DATABASE_URL") or LOCAL_DATABASE_URL,
                       seed if seed is not None else os.getenv("SEED_DEMO_DATA", "1") == "1")
@@ -36,6 +55,17 @@ def create_app(database_url=None, seed=None, testing=False):
         db_session.remove()
 
     return app
+
+
+def _configure_tokens(app, testing):
+    signing_key = os.getenv("JWT_SECRET_KEY") or (TESTING_SIGNING_KEY if testing else None)
+    if not signing_key:
+        raise RuntimeError("JWT_SECRET_KEY must be set")
+    if len(signing_key) < MIN_SIGNING_KEY_LENGTH:
+        raise RuntimeError(f"JWT_SECRET_KEY must be at least {MIN_SIGNING_KEY_LENGTH} characters")
+    app.config["JWT_SECRET_KEY"] = signing_key
+    app.config["JWT_ACCESS_TOKEN_EXPIRES"] = TOKEN_LIFETIME
+    JWTManager(app)
 
 
 def _connect_database(url, seed):
@@ -56,6 +86,7 @@ def _register_api(app):
             "amenities, cities, and countries, stored in Postgres."
         ),
         doc="/",
+        authorizations=SWAGGER_AUTHORIZATIONS,
     )
     for namespace in NAMESPACES:
         api.add_namespace(namespace)
@@ -67,6 +98,12 @@ def _register_api(app):
     @api.errorhandler(DuplicateEntityError)
     def handle_duplicate(error):
         return {"message": str(error)}, 409
+
+    # Missing, malformed, and expired tokens are all "log in again", not a server error.
+    @api.errorhandler(JWTExtendedException)
+    @api.errorhandler(PyJWTError)
+    def handle_bad_token(error):
+        return {"message": f"Login required: {error}"}, 401
 
 
 if __name__ == "__main__":

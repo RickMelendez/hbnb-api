@@ -1,6 +1,7 @@
 from flask_restx import Namespace, Resource, fields
 
 from API import validation as v
+from API.permissions import get_changeable_or_404, login_required
 from Models.city import City
 from Persistence import data_manager
 
@@ -42,6 +43,7 @@ class CityList(Resource):
         """List every city"""
         return data_manager.get_all("city")
 
+    @login_required(city_ns)
     @city_ns.expect(city_input)
     @city_ns.marshal_with(city_output, code=201)
     @city_ns.response(409, "City already exists in that country")
@@ -62,11 +64,12 @@ class CityItem(Resource):
         """Get one city"""
         return v.get_or_404(city_ns, "city", city_id)
 
+    @login_required(city_ns)
     @city_ns.expect(city_input)
     @city_ns.marshal_with(city_output)
     def put(self, city_id):
         """Rename a city or move it to another country"""
-        city = v.get_or_404(city_ns, "city", city_id)
+        city = get_changeable_or_404(city_ns, "city", city_id)
         cleaned = _clean(v.get_json_body(city_ns), partial=True)
         _ensure_name_available(
             cleaned.get("name", city.name),
@@ -77,11 +80,12 @@ class CityItem(Resource):
         data_manager.update(city)
         return city
 
+    @login_required(city_ns)
     @city_ns.response(204, "City deleted")
     @city_ns.response(409, "City still has places")
     def delete(self, city_id):
         """Delete a city that has no places"""
-        v.get_or_404(city_ns, "city", city_id)
+        get_changeable_or_404(city_ns, "city", city_id)
         if data_manager.find("place", city_id=city_id):
             city_ns.abort(409, "Delete or move this city's places first")
         data_manager.delete(city_id, "city")
